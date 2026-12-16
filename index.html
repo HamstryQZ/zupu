@@ -312,6 +312,15 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
 </style>
 <style>
 .nowrap{white-space:nowrap}
+.room-header{padding:10px 28px 8px;align-items:center}
+.room-header h1{font-size:clamp(23px,2.6vw,30px);letter-spacing:.06em}
+.room-header h1 small{font-family:var(--sans);font-size:11.5px;color:var(--muted);letter-spacing:0;margin-left:10px;font-weight:400}
+.room-header .kicker{margin-bottom:2px}
+.rb-header-path{font-family:var(--sans);font-size:11px;color:var(--faint);line-height:1.65;margin-top:3px;word-break:keep-all}
+.rb-header-path b{font-family:var(--song);color:var(--muted);font-weight:400}
+#roomBar{display:none!important}
+@media(max-width:760px){.room-header{padding:9px 12px 8px;gap:10px}.room-header h1{font-size:21px}.room-header h1 small{display:block;margin:3px 0 0;font-size:10.5px}.rb-header-path{font-size:10.5px}.room-header .seal{width:38px;height:38px;font-size:13px}}
+
 .toolbar{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;padding:7px 16px;align-items:center}
 .toolbar::-webkit-scrollbar{display:none}
 #roomSelect{flex:0 1 190px;min-width:110px;max-width:190px;width:auto;font-size:12.5px;padding:5px 7px}
@@ -343,7 +352,7 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
 </style>
 </head>
 <body>
-<header>
+<header id="homeHeader">
   <div class="head-l">
     <div class="kicker">黄氏宗谱 · 全族总览 · 丙午公以下 · 分房查阅</div>
     <h1>黄氏全族世系<small id="statSub">第十六世丙午公起 · 二十五世 · 2564 人</small></h1>
@@ -356,6 +365,14 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
     </div>
   </div>
   <div class="seal">全族<br>支图</div>
+</header>
+<header id="roomHeader" class="room-header hidden">
+  <div class="head-l">
+    <div class="kicker" id="roomKicker">黄氏宗谱 · 分房世系</div>
+    <h1 id="roomTitle">十房<small id="roomSub"></small></h1>
+    <div class="rb-header-path" id="roomPath"></div>
+  </div>
+  <div class="seal" id="roomSeal">十房<br>支图</div>
 </header>
 <div class="toolbar">
   <select id="roomSelect" title="选择要展示的房"></select>
@@ -560,7 +577,8 @@ function buildLanding(){
 function showLanding(){
   state.room=null; state.selected=null; state.expanded=new Set(); state.matches=new Set(); state.pathNodes=new Set(); state.pathEdges=new Set();
   roomSelect.value='';
-  document.querySelector('header').classList.remove('hidden');
+  document.getElementById('roomHeader').classList.add('hidden');
+  document.getElementById('homeHeader').classList.remove('hidden');
   landing.classList.remove('hidden'); svg.classList.add('hidden'); roomBar.classList.add('hidden'); legend.classList.add('hidden');
   roomTools.classList.add('hidden'); detail.classList.remove('open');
   legendBtn.classList.add('hidden'); legend.classList.remove('open'); legendBtn.textContent='图例'; hideTouchHint();
@@ -578,7 +596,8 @@ function enterRoom(rid,opts={}){
   {const sl=document.getElementById('searchList'); if(sl) sl.classList.add('hidden');}
   state.mode=opts.mode||'all';
   state.expanded=state.mode==='all'?roomAllExpanded(r):roomDefaultExpanded(r);
-  document.querySelector('header').classList.add('hidden');
+  document.getElementById('homeHeader').classList.add('hidden');
+  document.getElementById('roomHeader').classList.remove('hidden');
   landing.classList.add('hidden'); svg.classList.remove('hidden');
   roomBar.classList.remove('hidden'); legend.classList.remove('hidden'); roomTools.classList.remove('hidden');
   document.getElementById('homeBtn').style.display='';
@@ -588,6 +607,16 @@ function enterRoom(rid,opts={}){
   const c=roomColor(rid);
   buildSubColors(rid);
   roomBar.innerHTML=`<div class="rb-title" style="color:${c[1]}">${esc(r.label)} <span style="font-family:var(--song);color:var(--ink)">${esc(r.sub)}</span><small>${r.count} 人 · ${r.minGen}—${r.maxGen}世</small></div><div class="rb-path">上承：${esc((r.id==='rest')?'丙午以下未入十二房诸支与先祖':(r.path||[]).join(' → '))}</div>`;
+  // 顶部房标题栏（替代画布内浮层）
+  const rh=document.getElementById('roomHeader');
+  const curVar=(state.variant==='blood'?'血缘版':'继承版');
+  document.getElementById('roomKicker').textContent=`黄氏宗谱 · 分房世系 · ${curVar}`;
+  document.getElementById('roomTitle').innerHTML=`${esc(r.label)}<small>${esc(r.sub||'')}${r.count?' · '+r.count+' 人':''}${r.minGen?' · '+r.minGen+'—'+r.maxGen+'世':''}</small>`;
+  let pp=(r.path&&r.path.length)?r.path.slice():[];
+  if(!pp.length){ let cur=(r.roots||[])[0]; const names=[]; let gd=0; while(cur&&P[cur]&&gd++<20){ names.unshift(P[cur].name); cur=P[P[cur].primary_father]?P[cur].primary_father:null; } pp=names; }
+  document.getElementById('roomPath').innerHTML=pp.length?`<b>上承：</b>`+pp.map((nm,ii)=>`<span class="nowrap">${esc(nm)}${ii<pp.length-1?' → ':''}</span>`).join(''):'';
+  const shortLab=(r.id==='rest')?'未分':(r.label.length>2?r.label.slice(0,2):r.label);
+  document.getElementById('roomSeal').innerHTML=`${esc(shortLab)}<br>支图`;
   refreshModeBtn(); render();
   { const {w,h}=svgSize(); view.k = window.innerWidth<760 ? 0.88 : 0.86;
     view.tx = w/2 - (tree.width/2)*view.k;
