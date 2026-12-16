@@ -318,7 +318,7 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
   <div class="trow trow-search">
     <div class="search-wrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input id="search" type="text" placeholder="搜姓名 / 别名，自动跳到所在房" autocomplete="off" enterkeyhint="search">
+      <input id="search" type="text" placeholder="搜姓名 / 别名（可带姓，如 黄子权）" autocomplete="off" enterkeyhint="search">
       <button id="searchClear" title="清除">×</button>
     </div>
     <span id="searchCount"></span>
@@ -804,10 +804,13 @@ window.addEventListener('resize',()=>{if(autoFit&&state.room)fit();});
 const search=document.getElementById('search'),searchClear=document.getElementById('searchClear'),searchCount=document.getElementById('searchCount');
 let searchTimer=null;
 function doSearch(q){
-  q=(q||'').trim().toLowerCase(); state.matches=new Set();
-  if(!q){searchCount.textContent=''; searchClear.style.display='none'; if(state.room) render(); else showLanding(); return;}
+  let q0=(q||'').trim().toLowerCase().replace(/\s+/g,''); state.matches=new Set();
+  if(!q0){searchCount.textContent=''; searchClear.style.display='none'; if(state.room) render(); else showLanding(); return;}
+  const qs=[q0];
+  // 族谱里的人名只存名不存姓：搜“黄子权 / 黄赞洋”自动去掉开头“黄”再搜
+  if(q0.length>1 && q0[0]==='黄') qs.push(q0.slice(1));
   searchClear.style.display='block';
-  Object.values(P).forEach(p=>{const hay=[p.name].concat(aliasList(p)).join(' ').toLowerCase(); if(hay.includes(q)||p.name.toLowerCase().includes(q)) state.matches.add(p.id);});
+  Object.values(P).forEach(p=>{const hay=[p.name].concat(aliasList(p)).join(' ').toLowerCase(); if(qs.some(qq=>hay.includes(qq))) state.matches.add(p.id);});
   const total=state.matches.size; searchCount.textContent=total?`找到 ${total} 人`:'未找到';
   if(total){
     const all=[...state.matches].sort((a,b)=>P[a].gen-P[b].gen);
