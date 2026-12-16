@@ -85,12 +85,13 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
 .rel-note{font-family:var(--sans);font-size:10.5px;color:var(--faint);line-height:1.6;margin-top:5px}
 .rel-rest{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .rel-rest .rel-note{margin:0;flex:1;min-width:220px}
-.variant-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 2px 9px;font-family:var(--sans);font-size:11.5px;color:var(--muted)}
-.variant-switch{display:inline-flex;border:1px solid var(--line2);border-radius:18px;overflow:hidden;background:#fbf8f1}
-.variant-switch button{border:0;background:transparent;padding:5px 14px;font-family:var(--sans);font-size:12.5px;color:#5b4d3c;cursor:pointer;white-space:nowrap}
+.trow-top{flex:1 1 100%;width:100%}
+.trow-spacer{flex:1 1 auto;min-width:0}
+.trow-top .variant-switch{flex:none;margin-left:auto}
+.variant-switch{display:inline-flex;border:1px solid var(--line2);border-radius:16px;overflow:hidden;background:#fbf8f1}
+.variant-switch button{border:0;background:transparent;padding:4px 11px;font-family:var(--sans);font-size:12px;color:#5b4d3c;cursor:pointer;white-space:nowrap;line-height:1.35}
 .variant-switch button.active{background:var(--ink);color:#f8f1e5}
-.vb-note{color:var(--faint);line-height:1.5}
-@media (max-width:760px){.variant-bar{padding:4px 2px 6px;gap:5px 8px}.vb-note{flex-basis:100%;font-size:10.5px}}
+@media (max-width:760px){.trow-top .variant-switch{margin-left:0}.variant-switch button{padding:4px 8px;font-size:11.5px}#homeBtn{display:none!important}.trow-spacer{display:none}}
 /* landing */
 #landing{position:absolute;inset:0;overflow:auto;padding:22px 30px 40px;display:block}
 .l-top{max-width:1180px;margin:0 auto 18px;background:rgba(251,248,241,.85);border:1px solid var(--line);border-radius:8px;padding:14px 18px}
@@ -325,19 +326,16 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
   </div>
   <div class="seal">全族<br>支图</div>
 </header>
-<div class="variant-bar">
-  <span class="vb-label">查看方式</span>
-  <div class="variant-switch" id="variantSwitch" role="tablist">
-    <button type="button" data-var="inherit" class="active">继承版</button>
-    <button type="button" data-var="blood">血缘版</button>
-  </div>
-  <span class="vb-note" id="variantNote">继承版：按原谱两处登记（生父、嗣父处都挂）</span>
-</div>
 <div class="toolbar">
   <div class="trow trow-top">
     <select id="roomSelect" title="选择要展示的房"></select>
     <button class="btn" id="homeBtn">← 房系总览</button>
     <button class="btn" id="exportBtn" title="把当前房整棵树导出为 PNG 图片">导出图片</button>
+    <span class="trow-spacer"></span>
+    <div class="variant-switch" id="variantSwitch" role="tablist" title="继承版：按原谱两处登记（生父、嗣父处都挂）／血缘版：每人只归生父一处，嗣父处标「嗣」">
+      <button type="button" data-var="inherit" class="active">继承版</button>
+      <button type="button" data-var="blood">血缘版</button>
+    </div>
   </div>
   <div class="trow trow-search">
     <div class="search-wrap">
