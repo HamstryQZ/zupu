@@ -256,6 +256,23 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
   .rc-sub{font-size:13px}
   .rc-path{font-size:10.5px;margin-top:4px}
   .rc-go{margin-top:5px}
+  .relmap{padding:11px 12px 10px;margin-bottom:14px;border-radius:8px}
+  .rel-chain{padding-bottom:8px;gap:3px 4px}
+  .rel-chain .lab{font-size:10px}
+  .rel-grid{grid-template-columns:1fr;gap:11px;margin-top:10px}
+  .rel-branch{padding-left:9px}
+  .rel-head{font-size:10.5px}
+  .rel-kid{padding-left:8px;margin:5px 0}
+  .rel-subline{font-size:13px;gap:4px 5px;margin:3px 0}
+  .rel-subline b{font-size:17px}
+  .rel-chip{font-size:13px;padding:2px 9px;border-radius:13px}
+  .rel-chip small{font-size:10px}
+  .rel-note{font-size:11px;line-height:1.65}
+  .rel-rest{padding-top:9px;margin-top:10px;gap:6px 8px}
+  .rel-rest .rel-note{min-width:100%}
+}
+@media (min-width:761px) and (max-width:1040px){
+  .rel-grid{grid-template-columns:1fr 1fr;gap:12px}
 }
 /* 小屏：缩放交给双指手势 */
 @media (max-width:360px){
@@ -499,6 +516,7 @@ function showLanding(){
   roomTools.classList.add('hidden'); detail.classList.remove('open');
   legendBtn.classList.add('hidden'); legend.classList.remove('open'); legendBtn.textContent='图例'; hideTouchHint();
   hint.textContent='点击房卡进入该房 · 顶部下拉框可随时切换';
+  document.getElementById('homeBtn').style.display='none';
   document.querySelectorAll('.toolbar .btn[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode==='overview'));
 }
 function roomDefaultExpanded(r){const s=new Set(); const limit=r.minGen+3; Object.keys(P).forEach(id=>{const p=P[id]; if(p.room===r.id&&hasKidsInRoom(id,r.id)&&p.gen<limit) s.add(id);}); return s;}
@@ -511,6 +529,7 @@ function enterRoom(rid,opts={}){
   state.expanded=state.mode==='all'?roomAllExpanded(r):roomDefaultExpanded(r);
   landing.classList.add('hidden'); svg.classList.remove('hidden');
   roomBar.classList.remove('hidden'); legend.classList.remove('hidden'); roomTools.classList.remove('hidden');
+  document.getElementById('homeBtn').style.display='';
   legendBtn.classList.remove('hidden'); legend.classList.remove('open'); legendBtn.textContent='图例';
   detail.classList.remove('open'); detail.style.transform='';
   const c=roomColor(rid);
