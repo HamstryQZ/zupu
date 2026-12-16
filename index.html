@@ -55,6 +55,27 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
 .spacer{flex:1}
 .hint{font-family:var(--sans);font-size:11px;color:var(--faint);white-space:nowrap}
 .stage{flex:1;position:relative;min-height:0;overflow:hidden;background:radial-gradient(circle at 50% 0%, rgba(255,252,245,.9), transparent 65%)}
+
+.relmap{max-width:1180px;margin:0 auto 18px;background:rgba(251,248,241,.88);border:1px solid var(--line);border-radius:8px;padding:14px 18px 12px}
+.rel-chain{display:flex;flex-wrap:wrap;align-items:center;gap:3px 4px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+.rel-chain .lab{font-family:var(--sans);font-size:10.5px;color:var(--faint);letter-spacing:.1em;margin-right:4px}
+.rel-grid{display:grid;grid-template-columns:1.45fr 1fr 1.1fr 0.9fr;gap:14px;margin-top:12px}
+.rel-branch{border-left:3px solid var(--line2);padding:2px 0 2px 10px;min-width:0}
+.rel-branch.b1{border-left-color:#5f7f90}
+.rel-kid{position:relative;padding-left:9px;margin:5px 0 6px}
+.rel-kid:before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:1px;background:var(--line2)}
+.rel-branch.b2{border-left-color:#4f9385}
+.rel-branch.b3{border-left-color:#b08436}
+.rel-branch.b4{border-left-color:#a5607f}
+.rel-head{font-family:var(--sans);font-size:10.5px;color:var(--faint);letter-spacing:.06em;margin-bottom:3px}
+.rel-subline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;margin:4px 0;font-size:12.5px;line-height:1.6}
+.rel-subline b{font-family:var(--kai);font-size:16px;font-weight:700}
+.rel-chip{display:inline-block;cursor:pointer;border:1px solid var(--line);background:#fffdf8;border-radius:12px;padding:1px 8px;font-family:var(--song);font-size:12.5px;color:#3c3227;white-space:nowrap;line-height:1.7}
+.rel-chip:hover{border-color:var(--red);color:var(--red)}
+.rel-chip small{font-family:var(--sans);font-size:9.5px;color:var(--faint);margin-left:2px}
+.rel-note{font-family:var(--sans);font-size:10.5px;color:var(--faint);line-height:1.6;margin-top:5px}
+.rel-rest{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.rel-rest .rel-note{margin:0;flex:1;min-width:220px}
 /* landing */
 #landing{position:absolute;inset:0;overflow:auto;padding:22px 30px 40px;display:block}
 .l-top{max-width:1180px;margin:0 auto 18px;background:rgba(251,248,241,.85);border:1px solid var(--line);border-radius:8px;padding:14px 18px}
@@ -262,7 +283,7 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
   <div class="head-l">
     <div class="kicker">黄氏宗谱 · 全族总览 · 丙午公以下 · 分房查阅</div>
     <h1>黄氏全族世系<small>第十六世丙午公起 · 二十五世 · 2564 人</small></h1>
-    <p class="lede">从最老的祖宗看到各房：先看下方房系总览，点任意一房进入该房世系；顶部下拉框可随时切换。每个房最多两三百人，打开和拖动都不会卡。</p>
+    <p class="lede">十二房分属三祖：长房至十房在琥公支下，十一房属璋公支，十二房属瑞公支；另外还有琰、琅、瑄、班、珪、克谅六支。点任意一房进入该房世系，顶部下拉框可随时切换。</p>
     <div class="stats">
       <div><b>2564</b><span>入图人数</span></div>
       <div><b>25</b><span>世（16—40世）</span></div>
@@ -438,21 +459,38 @@ function buildAdoptions(){
 function buildSelect(){
   const g=(title,ids)=>{let s=`<optgroup label="${esc(title)}">`; ids.forEach(id=>{const r=ROOM_BY_ID[id]; if(r) s+=`<option value="${id}">${esc(r.label)} · ${r.count}人（${esc(r.sub)}）</option>`;}); return s+'</optgroup>';};
   roomSelect.innerHTML=`<option value="">房系总览（从丙午公到各房）</option>`
-    +g('琥公支下 · 十二房',['chang','ci','san','si','wu','liu','qi','ba','jiu','shi','shiyi','shier'])
-    +g('其他支系 / 未分房',['rest','yan','lang','xuan','ban','gui','kel']);
+    +g('铎公·琥公支下 · 长房至十房',['chang','ci','san','si','wu','liu','qi','ba','jiu','shi'])
+    +g('铎公·璋公 / 瑞公支 · 十一、十二房',['shiyi','shier'])
+    +g('其他支系（克仲 / 克清 / 克谅）',['yan','lang','xuan','ban','gui','kel'])
+    +g('未分房支与先祖',['rest']);
 }
 function buildLanding(){
-  const chain=[['丙午',16],['义甫',17],['思恭',18],['克敬',19],['铎公',20],['琥公',21],['尚杰',22],['金贵',23]];
-  let top=`<div class="l-top"><div class="l-title">老祖宗一路下来</div><div class="anc-chain">`;
-  chain.forEach((c,i)=>{ if(i) top+=`<span class="anc-arrow">→</span>`; top+=`<span class="anc-pill"><small>${c[1]}世</small>${c[0]}</span>`; });
-  top+=`</div><div class="anc-note">丙午公下义甫→思恭→克敬→铎公→琥公→尚杰→金贵；金贵之后分文兴、文旺、金富等支。十九世另有克仲、克清、克谅各支，二十一世又有琰、琅、瑄、班、珪等支。下面先看十二房，再看其他支系；点任意房卡即可进入该房世系。</div></div>`;
+  const chain=[['丙午',16],['义甫',17],['思恭',18]];
+  const rc=(rid,label)=>{const r=ROOM_BY_ID[rid]; if(!r) return ''; return `<span class="rel-chip" data-room="${rid}">${esc(label||r.label)}<small>${r.count}人</small></span>`;};
+  const anc=(nm,g)=>`<span class="anc-pill"><small>${g}世</small>${nm}</span>`;
+  let rel=`<div class="relmap"><div class="rel-chain"><span class="lab">老祖宗</span>`;
+  chain.forEach((c,i)=>{ if(i) rel+=`<span class="anc-arrow">→</span>`; rel+=anc(c[0],c[1]); });
+  rel+=`<span class="anc-arrow">→</span><span class="rel-note" style="margin:0">十九世分四支：克敬、克仲、克清、克谅</span></div><div class="rel-grid">`;
+  rel+=`<div class="rel-branch b1"><div class="rel-head">克敬 → 铎公（铎公三子：琥公、璋公、瑞公）</div>
+        <div class="rel-kid"><div class="rel-subline"><b>琥公</b><span class="rel-note" style="margin:0">→ 尚杰 → 金贵 → 长房至十房</span></div>
+          <div class="rel-subline">${['chang','ci','san','si','wu','liu','qi','ba','jiu','shi'].map(id=>rc(id)).join('')}</div>
+          <div class="rel-note">琥公下分十房（文兴、文旺两系最盛）</div></div>
+        <div class="rel-kid"><div class="rel-subline"><b>璋公</b><span class="rel-note" style="margin:0">→ 绍宗</span>${rc('shiyi','十一房')}</div></div>
+        <div class="rel-kid"><div class="rel-subline"><b>瑞公</b><span class="rel-note" style="margin:0">→ 绍贞</span>${rc('shier','十二房')}</div></div></div>`;
+  rel+=`<div class="rel-branch b2"><div class="rel-head">克仲支</div><div class="rel-subline"><b>瑄公支</b>${rc('xuan')}</div><div class="rel-note">克仲 → 鑑公 → 瑄公</div></div>`;
+  rel+=`<div class="rel-branch b3"><div class="rel-head">克清支</div><div class="rel-subline">${rc('yan')}${rc('lang')}${rc('gui')}${rc('ban')}</div><div class="rel-note">琰、珪出钰公；琅出钚公；班出镛公。另有未入十二房的同支旁系在下方“未分房支与先祖”。</div></div>`;
+  rel+=`<div class="rel-branch b4"><div class="rel-head">克谅支</div><div class="rel-subline"><b>克谅支</b>${rc('kel')}</div><div class="rel-note">克谅 → 锦公、锷公</div></div>`;
+  rel+=`<div class="rel-rest">${rc('rest')}<span class="rel-note">非一房：十六至二十四世共祖（丙午、义甫、思恭、铎公等），以及金富、宗琏、宗良、宗正、宗道、宗显、嘉谟、嘉详、嘉註、嘉言等未列入十二房的旁支。</span></div></div>`;
   const shortPath=r=>{ if(r.id==='rest') return '丙午以下 · 未入十二房诸支与先祖'; let p=r.path||[]; if(p.length>8) p=[p[0],'…'].concat(p.slice(-6)); return p.join(' → '); };
   const card=r=>{const c=ROOM_PALETTE[r.id]||ROOM_PALETTE.rest; return `<div class="room-card" data-room="${r.id}" style="--rc-color:${c[1]};--rc-ink:${c[1]}"><div class="rc-top"><span class="rc-badge">${esc(r.label)}</span><span class="rc-count">${r.count} 人</span></div><div class="rc-sub">${esc(r.sub)}</div><div class="rc-path">上承：${esc(shortPath(r))}</div><div class="rc-go">进入该房 →</div></div>`;};
-  const r12=['chang','ci','san','si','wu','liu','qi','ba','jiu','shi','shiyi','shier'].map(id=>ROOM_BY_ID[id]).filter(Boolean);
-  const ro=['rest','yan','lang','xuan','ban','gui','kel'].map(id=>ROOM_BY_ID[id]).filter(Boolean);
-  landing.innerHTML=top
-    +`<div class="l-group"><div class="l-gtitle">琥公支下 · 十二房 <small>传统十二房，点击进入</small></div><div class="room-grid">${r12.map(card).join('')}</div></div>`
-    +`<div class="l-group"><div class="l-gtitle">其他支系 <small>其余各支与未分房支</small></div><div class="room-grid">${ro.map(card).join('')}</div></div>`;
+  const get=ids=>ids.map(id=>ROOM_BY_ID[id]).filter(Boolean);
+  const hupu=get(['chang','ci','san','si','wu','liu','qi','ba','jiu','shi']);
+  const others=get(['yan','lang','xuan','ban','gui','kel']);
+  landing.innerHTML=rel
+    +`<div class="l-group"><div class="l-gtitle">铎公支下 · 琥公 → 长房至十房 <small>10 房，长房至十房</small></div><div class="room-grid">${hupu.map(card).join('')}</div></div>`
+    +`<div class="l-group"><div class="l-gtitle">铎公支下 · 璋公（十一房）、瑞公（十二房） <small>与琥公为兄弟，同出铎公</small></div><div class="room-grid">${get(['shiyi','shier']).map(card).join('')}</div></div>`
+    +`<div class="l-group"><div class="l-gtitle">其他支系 <small>克仲、克清、克谅三支下，不在十二房内</small></div><div class="room-grid">${others.map(card).join('')}</div></div>`
+    +`<div class="l-group"><div class="l-gtitle">未分房支与先祖 <small>不是单独一房，供查谱用</small></div><div class="room-grid">${get(['rest']).map(card).join('')}</div></div>`;
 }
 function showLanding(){
   state.room=null; state.selected=null; state.expanded=new Set(); state.matches=new Set(); state.pathNodes=new Set(); state.pathEdges=new Set();
@@ -633,7 +671,7 @@ function showDetail(id){
   detailBody.innerHTML=html;
 }
 
-landing.addEventListener('click',e=>{const c=e.target.closest('.room-card'); if(!c) return; enterRoom(c.getAttribute('data-room'));});
+landing.addEventListener('click',e=>{const c=e.target.closest('.room-card,.rel-chip'); if(!c) return; enterRoom(c.getAttribute('data-room'));});
 roomSelect.addEventListener('change',()=>{const v=roomSelect.value; if(!v) showLanding(); else enterRoom(v);});
 document.getElementById('homeBtn').onclick=showLanding;
 detailBody.addEventListener('click',e=>{const j=e.target.closest('[data-jump]'); if(!j) return; selectNode(j.getAttribute('data-jump'),{open:false});});
