@@ -310,13 +310,44 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
   .detail{max-height:calc(100% - 16px);top:8px;right:8px;width:360px}
 }
 </style>
+<style>
+.nowrap{white-space:nowrap}
+.toolbar{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;padding:7px 16px;align-items:center}
+.toolbar::-webkit-scrollbar{display:none}
+#roomSelect{flex:0 1 190px;min-width:110px;max-width:190px;width:auto;font-size:12.5px;padding:5px 7px}
+.search-wrap{flex:0 1 175px;min-width:120px;position:relative}
+#search{width:100%;font-size:12.5px;padding:6px 28px}
+#searchCount{font-size:10.5px;min-width:0;flex:none;white-space:nowrap}
+#roomTools{display:flex;align-items:center;gap:5px;flex:none}
+#roomTools.hidden{display:none}
+.toolbar .btn{padding:5px 8px;font-size:11.5px;flex:none}
+.toolbar .btn.zoom{width:27px;height:27px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.spacer{flex:1 1 auto;min-width:0}
+.hint{display:none}
+.variant-switch{flex:none}
+.variant-switch button{padding:4px 10px;font-size:11.5px}
+@media(max-width:760px){
+ .toolbar{flex-direction:row;flex-wrap:wrap;overflow-x:visible;padding:7px 10px;gap:6px}
+ #roomSelect{order:1;flex:1 1 100px;max-width:none;min-width:0;font-size:15px;padding:6px 7px}
+ #exportBtn{order:2}
+ .variant-switch{order:3;margin-left:0}
+ #homeBtn{display:none!important}
+ .spacer{display:none}
+ .search-wrap{order:4;flex:1 1 100%;min-width:0}
+ #search{font-size:16px;padding:8px 30px}
+ #searchCount{order:5}
+ #roomTools{order:6;flex:1 1 100%;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:1px}
+ .toolbar .btn{font-size:12.5px;padding:7px 9px}
+ .toolbar .btn.zoom{width:34px;height:34px}
+}
+</style>
 </head>
 <body>
 <header>
   <div class="head-l">
     <div class="kicker">黄氏宗谱 · 全族总览 · 丙午公以下 · 分房查阅</div>
     <h1>黄氏全族世系<small id="statSub">第十六世丙午公起 · 二十五世 · 2564 人</small></h1>
-    <p class="lede">十二房分属三祖：长房至十房在琥公支下，十一房属璋公支，十二房属瑞公支；另外还有琰、琅、瑄、班、珪、克谅六支。点任意一房进入该房世系，顶部下拉框可随时切换。</p>
+    <p class="lede">十二房分属三祖：长房至十房属琥公支，十一房属璋公支，十二房属瑞公支；另有琰、琅、瑄、班、珪、克谅六支。点房卡进入，或用<span class="nowrap">顶部下拉框</span><span class="nowrap">随时切换</span>。</p>
     <div class="stats">
       <div><b id="statTotal">2564</b><span>入图人数</span></div>
       <div><b>25</b><span>世（16—40世）</span></div>
@@ -327,36 +358,29 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
   <div class="seal">全族<br>支图</div>
 </header>
 <div class="toolbar">
-  <div class="trow trow-top">
-    <select id="roomSelect" title="选择要展示的房"></select>
-    <button class="btn" id="homeBtn">← 房系总览</button>
-    <button class="btn" id="exportBtn" title="把当前房整棵树导出为 PNG 图片">导出图片</button>
-    <span class="trow-spacer"></span>
-    <div class="variant-switch" id="variantSwitch" role="tablist" title="继承版：按原谱两处登记（生父、嗣父处都挂）／血缘版：每人只归生父一处，嗣父处标「嗣」">
-      <button type="button" data-var="inherit" class="active">继承版</button>
-      <button type="button" data-var="blood">血缘版</button>
-    </div>
+  <select id="roomSelect" title="选择要展示的房"></select>
+  <button class="btn" id="homeBtn">← 房系总览</button>
+  <button class="btn" id="exportBtn" title="把当前房整棵树导出为 PNG 图片">导出图片</button>
+  <div class="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="search" type="text" placeholder="搜姓名 / 别名（可带姓，如 黄子权）" autocomplete="off" enterkeyhint="search">
+    <button id="searchClear" title="清除">×</button>
+    <div id="searchList" class="search-list hidden"></div>
   </div>
-  <div class="trow trow-search">
-    <div class="search-wrap">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input id="search" type="text" placeholder="搜姓名 / 别名（可带姓，如 黄子权）" autocomplete="off" enterkeyhint="search">
-      <button id="searchClear" title="清除">×</button>
-      <div id="searchList" class="search-list hidden"></div>
-    </div>
-    <span id="searchCount"></span>
-  </div>
-  <div class="trow trow-tools">
-    <span id="roomTools" class="hidden">
-      <button class="btn active" data-mode="overview">本房概览</button>
-      <button class="btn" data-mode="all">展开本房</button>
-      <button class="btn" id="adoptBtn" title="显示本房全部承祧线">承祧线</button>
-      <button class="btn zoom" id="zoomOut" title="缩小">−</button>
-      <button class="btn zoom" id="zoomIn" title="放大">＋</button>
-      <button class="btn" id="fitBtn">适应屏幕</button>
-    </span>
-    <span class="spacer"></span>
-    <span class="hint" id="hint">点击房卡进入该房 · 房内点击姓名看详情</span>
+  <span id="searchCount"></span>
+  <span id="roomTools" class="hidden">
+    <button class="btn active" data-mode="overview">本房概览</button>
+    <button class="btn" data-mode="all">展开本房</button>
+    <button class="btn" id="adoptBtn" title="显示本房全部承祧线">承祧线</button>
+    <button class="btn zoom" id="zoomOut" title="缩小">−</button>
+    <button class="btn zoom" id="zoomIn" title="放大">＋</button>
+    <button class="btn" id="fitBtn">适应屏幕</button>
+  </span>
+  <span class="spacer"></span>
+  <span class="hint" id="hint">点击房卡进入该房 · 房内点击姓名看详情</span>
+  <div class="variant-switch" id="variantSwitch" role="tablist" title="继承版：按原谱两处登记（生父、嗣父处都挂）／血缘版：每人只归生父一处，嗣父处标「嗣」">
+    <button type="button" data-var="inherit" class="active">继承版</button>
+    <button type="button" data-var="blood">血缘版</button>
   </div>
 </div>
 <div class="stage" id="stage">
@@ -536,6 +560,7 @@ function buildLanding(){
 function showLanding(){
   state.room=null; state.selected=null; state.expanded=new Set(); state.matches=new Set(); state.pathNodes=new Set(); state.pathEdges=new Set();
   roomSelect.value='';
+  document.querySelector('header').classList.remove('hidden');
   landing.classList.remove('hidden'); svg.classList.add('hidden'); roomBar.classList.add('hidden'); legend.classList.add('hidden');
   roomTools.classList.add('hidden'); detail.classList.remove('open');
   legendBtn.classList.add('hidden'); legend.classList.remove('open'); legendBtn.textContent='图例'; hideTouchHint();
@@ -553,6 +578,7 @@ function enterRoom(rid,opts={}){
   {const sl=document.getElementById('searchList'); if(sl) sl.classList.add('hidden');}
   state.mode=opts.mode||'all';
   state.expanded=state.mode==='all'?roomAllExpanded(r):roomDefaultExpanded(r);
+  document.querySelector('header').classList.add('hidden');
   landing.classList.add('hidden'); svg.classList.remove('hidden');
   roomBar.classList.remove('hidden'); legend.classList.remove('hidden'); roomTools.classList.remove('hidden');
   document.getElementById('homeBtn').style.display='';
