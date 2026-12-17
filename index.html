@@ -916,7 +916,7 @@ function showDetail(id){
   const life=(()=>{const b=own.born||p.born,d=own.died||p.died; if(b&&d) return b+' — '+d; if(b) return isDeathLike(b)?b:b+' 生'; if(d) return isDeathLike(d)?d:'卒：'+d; return '';})();
   if(life) html+=`<div class="d-life">${esc(life)}</div>`;
   if(p.kind==='synth'){const bits=[]; if(p.rank) bits.push('排行：'+p.rank); if(p.entry_note) bits.push(p.entry_note); html+=`<div class="d-note">原谱无单独世系页，仅见于父辈“子女情况”栏${bits.length?'（'+esc(bits.join('；'))+'）':''}。</div>`;}
-  if(p.kind==='xlsx') html+=`<div class="d-note">电子宗谱无此人详传，据《家普.xlsx2-2》网格录入世系位置。</div>`;
+  if(p.kind==='xlsx') html+=`<div class="d-note">电子宗谱无此人详传，据家普网格录入世系位置。</div>`;
   
   if(p.name_note) html+=`<div class="d-sec"><div class="d-label">校注</div><p class="d-text">${esc(p.name_note)}</p></div>`;
   if(p.special_note) html+=`<div class="d-sec"><div class="d-label">承祧</div><p class="d-text">${esc(p.special_note)}</p></div>`;
@@ -940,21 +940,9 @@ function showDetail(id){
   if((p.refs||[]).length){const chips=(p.refs||[]).map(r=>{const c=P[r]; if(!c) return ''; const diff=c.gen-p.gen,rel=diff>=2?'嗣孙':'嗣子 / 兼祧'; return `<span class="chip ref" data-jump="${esc(r)}">${esc(c.name)}<small>${rel}</small></span>`;}).join(''); if(chips) html+=`<div class="d-sec"><div class="d-label">承祧</div><div class="chips">${chips}</div></div>`;}
   if(p.external_children&&p.external_children.length){const s=p.external_children.map(c=>esc(baseName(c.name))+(c.note?`（${esc(c.note)}）`:'')).join('；'); html+=`<div class="d-sec"><div class="d-label">外姓子女（随夫姓）</div><p class="d-text">${s}</p></div>`;}
   if(p.step_children&&p.step_children.length){const s=p.step_children.map(c=>esc(baseName(c.name))+(c.note?`（${esc(c.note)}）`:'')).join('；'); html+=`<div class="d-sec"><div class="d-label">继子 / 继女</div><p class="d-text">${s}</p></div>`;}
-  if(p.xlsx){let gx=''; gx+=kv('支系',p.room&&ROOM_BY_ID[p.room]?ROOM_BY_ID[p.room].label:p.branch21); gx+=kv('家普标注',p.xlsx.status); gx+=kv('家普备注',(p.xlsx.notes||[]).join('；')); if(p.xlsx.raw&&p.xlsx.raw!==p.name) gx+=kv('原表写法',p.xlsx.raw); gx+=kv('表位',`《家普.xlsx2-2》第${p.xlsx.row}行 第${p.xlsx.col}列`); html+=`<div class="d-sec"><div class="d-label">家普网格</div>${gx}</div>`;}
-  if(p.photo2023){
-    const ph=p.photo2023; let px='';
-    if(ph.raw_text) px+=`<p class="d-text pre">${esc(ph.raw_text)}</p>`;
-    const pmeta=[]; if(ph.courtesy_name) pmeta.push(esc(ph.courtesy_name)); if(ph.title_or_degree) pmeta.push(esc(ph.title_or_degree));
-    if(pmeta.length) px+=`<div class="d-note">${pmeta.join('；')}</div>`;
-    const psrcs=(ph.sources||[]).map(s=>esc(s.photo_file||'')+(s.print_page?`（版心${esc(s.print_page)}）`:'')).filter(x=>x);
-    if(psrcs.length) px+=`<div class="d-note">原始照片：${psrcs.join('、')}</div>`;
-    const puc=(ph.uncertain_chars||[]).map(u=>typeof u==='string'?u:(u&&u.char?`${u.char}${u.context?`（${u.context}）`:''}`:'')).filter(x=>x);
-    if(puc.length) px+=`<div class="d-note">存疑字：${puc.map(esc).join('；')}</div>`;
-    if(!px) px='<div class="d-note">（照片本记录无原文）</div>';
-    html+=`<div class="d-sec"><div class="d-label">2023 照片本（癸卯重修）</div>${px}</div>`;
-  }
+  if(p.xlsx){let gx=''; gx+=kv('支系',p.room&&ROOM_BY_ID[p.room]?ROOM_BY_ID[p.room].label:p.branch21); gx+=kv('家普标注',p.xlsx.status); gx+=kv('家普备注',(p.xlsx.notes||[]).join('；')); if(p.xlsx.raw&&p.xlsx.raw!==p.name) gx+=kv('原表写法',p.xlsx.raw); html+=`<div class="d-sec"><div class="d-label">家普网格</div>${gx}</div>`;}
   const pages=uniq([].concat((p.pages||[]).map(String),(p.full||[]).map(r=>String(r.page)).filter(x=>x&&x!=='null')));
-  let src=pages.length?`原书 p.${pages.join('、')}`:''; if(p.xlsx) src+=`${src?' ｜ ':''}家普 R${p.xlsx.row}C${p.xlsx.col}`; if(!src) src='无单独来源记录';
+  let src=pages.length?`原书 p.${pages.join('、')}`:''; if(!src) src=''; 
   html+=`<div class="d-src"><span>${esc(src)}</span>${p.primary_father?`<a data-jump="${esc(p.primary_father)}">↑ 看父亲</a>`:''}</div>`;
   detailBody.innerHTML=html;
 }
