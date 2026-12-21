@@ -922,6 +922,12 @@ function addedEntry(id, isDoc){
   else { for(const f of FIELDS){ if(a[f]!==undefined) o[f]=String(a[f]); } }
   return o;
 }
+/* 已校对处：云端 tx 里残留的【左缘被裁·缺文见原图】等提示块、〔存疑：…〕块不再显示；
+   〔赞曰：…〕 等正文原样保留（只去【…】与以「存疑：」开头的〔…〕） */
+function cleanTxEdit(s){
+  if(!s) return s;
+  return s.replace(/【[^】]*】/g,'').replace(/〔存疑：[^〕]*〕/g,'').replace(/^\s+|\s+$/g,'');
+}
 function applyState(){
   syncAddedRows();
   const GROUPS=[['edits',FIELDS,'data-f',touched],['docEdits',DOCF,'data-df',touchedDoc]];
@@ -937,7 +943,9 @@ function applyState(){
       for(const f of flds){
         const cell=tr.querySelector('['+attr+'="'+f+'"]'); if(!cell) continue;
         if(e && e[f]!==undefined){
-          if(cell.innerText!==e[f]) cell.innerText=e[f];
+          var _v=e[f];
+          if(key==='edits' && f==='tx') _v=cleanTxEdit(_v);
+          if(cell.innerText!==_v) cell.innerText=_v;
           cell.classList.add('dirty'); cell._jdEdited=true; tset.add(id);
         } else if(cell._jdEdited){
           if(ORIG[id] && ORIG[id][f]!==undefined) cell.innerHTML=ORIG[id][f];
