@@ -835,7 +835,7 @@ function render(){
       txt+=`<text class="age-tag${acls}" x="${xy.x.toFixed(1)}" y="${(y+NH-3.8).toFixed(1)}" text-anchor="middle">${esc(da.short)}</text>`;
     }
     let extra='';
-    const ab=adoptBadgeOf(p)||((p.refs||[]).length?'嗣':'');
+    const ab=adoptBadgeOf(p);
     if(ab) extra+=`<g class="badge-ref${ab==='祧'?' tiao':''}"><circle cx="${(x+NW-1).toFixed(1)}" cy="${(y+2).toFixed(1)}" r="6.4"/><text x="${(x+NW-1).toFixed(1)}" y="${(y+4.9).toFixed(1)}" text-anchor="middle" fill="#fff">${ab}</text></g>`;
     const be=p.branch_end||null;
     if(be&&be.tag&&!hasKidsInRoom(id,state.room)){
