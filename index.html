@@ -732,8 +732,8 @@ html[data-theme="print"] #roomBar,html[data-theme="print"] .legend{background:rg
           <button class="btn" type="button" id="editSyncPull">从云端拉取</button>
         </div>
       </div>
-      <details style="margin-bottom:10px;font-family:var(--sans);font-size:12px;color:#524739">
-        <summary style="cursor:pointer;font-weight:600">云端自动同步设置（选填：与校对页共用授权码）</summary>
+      <details id="editTokDetails" style="margin-bottom:10px;font-family:var(--sans);font-size:12px;color:#524739">
+        <summary style="cursor:pointer;font-weight:600">云端自动同步设置（仅 GitHub Pages / 离线打开时需要）</summary>
         <div class="pref-note" style="margin-top:6px">填入授权码后，每次修改停手 3 秒自动备份到私有库 <code>HamstryQZ/zupu-edits</code> 的 <code>tree/edits.json</code>，方便电脑端一键拉回留痕。授权码仅存本机浏览器，不上传网页源码。不填也可点下方「导出修改文件」。</div>
         <div class="edit-tok-row">
           <input id="editTokenInput" type="password" placeholder="粘贴 github_pat_... 授权码">
@@ -2065,6 +2065,8 @@ const LS_TREE_EDITS='huangzupu_tree_edits_v1';
 const LS_TREE_TOKEN='huangzupu_tree_token_v1';
 const EDIT_OWNER='HamstryQZ', EDIT_REPO='zupu-edits', EDIT_BRANCH='main', EDIT_PATH='tree/edits.json';
 const EDIT_API=`https://api.github.com/repos/${EDIT_OWNER}/${EDIT_REPO}/contents/${EDIT_PATH}`;
+const USE_SAME_ORIGIN_API=(location.hostname==='zupu.hamstry.com');
+const SAME_ORIGIN_API='/api/edits';
 const EDIT_FIELDS=['name','aliases','rank','mother','born','died','burial','spouse','bio'];
 const EDIT_FIELD_LABELS={name:'谱名',aliases:'别名/字号',rank:'排行',mother:'母亲',born:'生于',died:'殁于',burial:'葬于',spouse:'配偶',bio:'简介',note:'勘误备注'};
 let editStore={schema:1,edits:{},history:[],updatedAt:''};
@@ -2257,11 +2259,14 @@ function renderEditsOverlay(){
   const listEl=document.getElementById('editHistList');
   const sumEl=document.getElementById('editSummaryNote');
   const tokInp=document.getElementById('editTokenInput');
+  const tokDet=document.getElementById('editTokDetails');
+  if(tokDet) tokDet.style.display=USE_SAME_ORIGIN_API?'none':'';
   if(tokInp) tokInp.value=editToken();
   const pcnt=Object.keys(editStore.edits||{}).length;
   const hcnt=(editStore.history||[]).length;
   if(sumEl) sumEl.textContent=`共修改 ${pcnt} 人 · 留痕 ${hcnt} 条`;
-  setEditSyncStatus(editToken()?editSyncState.kind:'local', editToken()?editSyncState.msg:'未设云端授权码 · 已保存本机（可导出 JSON 发回）');
+  const hasSync=USE_SAME_ORIGIN_API||!!editToken();
+  setEditSyncStatus(hasSync?editSyncState.kind:'local', hasSync?editSyncState.msg:'仅保存在本机浏览器（可导出 JSON 发回）');
   if(!hcnt){ listEl.innerHTML='<div class="rel-none" style="padding:18px">暂无修改记录。点开任意族人详情，点击「✎ 修改此人」即可开始修改。</div>'; return; }
   listEl.innerHTML=editStore.history.slice(0,200).map((h,idx)=>{
     const fl=EDIT_FIELD_LABELS[h.field]||h.field;
@@ -2279,12 +2284,26 @@ function closeEditsOverlay(){ const ov=document.getElementById('editsOverlay'); 
 function b64EncodeUtf8(str){ return btoa(unescape(encodeURIComponent(str))); }
 function b64DecodeUtf8(b64){ return decodeURIComponent(escape(atob(String(b64||'').replace(/\s+/g,'')))); }
 function scheduleEditPush(){
-  if(!editToken()) return;
-  setEditSyncStatus('busy','准备上传云端…');
+  if(!USE_SAME_ORIGIN_API && !editToken()) return;
+  setEditSyncStatus('busy','准备保存到云端…');
   clearTimeout(editSyncTimer);
-  editSyncTimer=setTimeout(()=>pushEditsToCloud(), 3000);
+  editSyncTimer=setTimeout(()=>pushEditsToCloud(), USE_SAME_ORIGIN_API?600:3000);
 }
 async function pushEditsToCloud(){
+  if(USE_SAME_ORIGIN_API){
+    setEditSyncStatus('busy','正在保存到云端…');
+    try{
+      const pr=await fetch(SAME_ORIGIN_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(editStore)});
+      if(!pr.ok){ setEditSyncStatus('err',`保存失败 HTTP ${pr.status}`); toast(`云端保存失败（HTTP ${pr.status}），已先存本机`); return; }
+      const res=await pr.json();
+      if(res&&res.store) mergeIncomingEdits(res.store,'云端',{silent:true});
+      setEditSyncStatus('ok',`已自动保存到云端（免授权码）· ${nowStamp().slice(11)}`);
+      toast('已自动保存到云端并永久留痕');
+      return;
+    }catch(e){
+      setEditSyncStatus('err','网络错误，暂存本机'); toast('网络异常，修改已安全保存在本机'); return;
+    }
+  }
   const tk=editToken();
   if(!tk){ setEditSyncStatus('local','未设授权码 · 请先点开上方设置'); toast('请先填入授权码，或点「导出修改文件」'); return; }
   setEditSyncStatus('busy','正在上传云端…');
@@ -2310,9 +2329,24 @@ async function pushEditsToCloud(){
     }
   }
 }
-async function pullEditsFromCloud(){
+async function pullEditsFromCloud(opts){
+  const silent=!!(opts&&opts.silent);
+  if(USE_SAME_ORIGIN_API){
+    if(!silent) setEditSyncStatus('busy','正在拉取云端最新…');
+    try{
+      const gr=await fetch(SAME_ORIGIN_API,{cache:'no-store'});
+      if(!gr.ok){ if(!silent){ setEditSyncStatus('err',`拉取失败 HTTP ${gr.status}`); toast(`拉取失败（HTTP ${gr.status}）`); } return; }
+      const remote=await gr.json();
+      const hasRemote=(remote&&((remote.edits&&Object.keys(remote.edits).length)||(remote.history&&remote.history.length)));
+      if(hasRemote) mergeIncomingEdits(remote,'云端',{silent});
+      setEditSyncStatus('ok',`已连接云端自动保存（免授权码）`);
+    }catch(e){
+      if(!silent){ setEditSyncStatus('err','拉取失败'); toast('拉取失败，请检查网络'); }
+    }
+    return;
+  }
   const tk=editToken();
-  if(!tk){ toast('请先填入授权码'); return; }
+  if(!tk){ if(!silent) toast('请先填入授权码'); return; }
   setEditSyncStatus('busy','正在拉取云端…');
   try{
     const gr=await fetch(`${EDIT_API}?ref=${EDIT_BRANCH}`,{headers:{'Authorization':'Bearer '+tk,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
@@ -2320,13 +2354,14 @@ async function pullEditsFromCloud(){
     if(!gr.ok){ setEditSyncStatus('err',`拉取失败 HTTP ${gr.status}`); toast(`拉取失败（HTTP ${gr.status}）`); return; }
     const gobj=await gr.json();
     const remote=JSON.parse(b64DecodeUtf8(gobj.content||''));
-    mergeIncomingEdits(remote,'云端');
+    mergeIncomingEdits(remote,'云端',{silent});
     setEditSyncStatus('ok',`已拉取云端 · ${nowStamp().slice(11)}`);
   }catch(e){
     setEditSyncStatus('err','拉取失败'); toast('拉取失败，请检查网络');
   }
 }
-function mergeIncomingEdits(inc,srcLabel){
+function mergeIncomingEdits(inc,srcLabel,opts){
+  const silent=!!(opts&&opts.silent);
   if(!inc||typeof inc!=='object') return;
   const rEdits=inc.edits||{}, rHist=Array.isArray(inc.history)?inc.history:[];
   Object.entries(rEdits).forEach(([pid,flds])=>{
@@ -2343,8 +2378,8 @@ function mergeIncomingEdits(inc,srcLabel){
   saveEditStore();
   if(state.room) render();
   if(state.selected) showDetail(state.selected);
-  renderEditsOverlay();
-  toast(`已合并${srcLabel}修改记录（共 ${Object.keys(editStore.edits).length} 人）`);
+  if(!document.getElementById('editsOverlay').classList.contains('hidden')) renderEditsOverlay();
+  if(!silent) toast(`已合并${srcLabel}修改记录（共 ${Object.keys(editStore.edits).length} 人）`);
 }
 function initWebEdits(){
   editStore=loadEditStore();
@@ -2352,7 +2387,12 @@ function initWebEdits(){
   updateEditBadge();
   if(state.room) render();
   if(state.selected) showDetail(state.selected);
-  if(editToken()) editSyncState={kind:'ok',msg:'已连接云端自动备份'};
+  if(USE_SAME_ORIGIN_API){
+    editSyncState={kind:'ok',msg:'已连接云端自动保存（免授权码）'};
+    pullEditsFromCloud({silent:true});
+  } else if(editToken()){
+    editSyncState={kind:'ok',msg:'已连接云端自动备份'};
+  }
   document.getElementById('editBtn').onclick=openEditsOverlay;
   document.getElementById('personEditSave').onclick=savePersonEdit;
   document.getElementById('personEditCancel').onclick=closePersonEdit;
