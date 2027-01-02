@@ -40,7 +40,11 @@ h1 small{font-family:var(--song);font-size:13px;font-weight:400;color:var(--mute
 .seal{flex:none;width:52px;height:52px;border-radius:4px;background:var(--red);color:#f8f1e5;font-family:var(--kai);font-size:14px;line-height:1.12;display:flex;align-items:center;justify-content:center;text-align:center;letter-spacing:2px;box-shadow:inset 0 0 0 2px rgba(248,241,229,.35);transform:rotate(-3deg);margin-top:2px}
 .toolbar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 28px;background:rgba(251,248,241,.88);border-bottom:1px solid var(--line);z-index:5}
 .trow{display:flex;align-items:center;gap:8px;min-width:0}
-#roomTools{display:inline-flex;gap:8px;align-items:center}
+#roomTools{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.scope-sel{border:1px solid var(--line2);background:#fffdf8;color:var(--ink);border-radius:6px;padding:4px 6px;font-family:var(--sans);font-size:11.5px;max-width:168px;cursor:pointer}
+.scope-sel:focus{outline:none;border-color:var(--red)}
+.scope-sel.on{border-color:#2f6c85;background:#eef6f9;color:#1d4e61;font-weight:600}
+.scope-lbl{font-family:var(--sans);font-size:11px;color:var(--faint);white-space:nowrap}
 #roomSelect{border:1px solid var(--line2);background:#fffdf8;border-radius:4px;padding:6px 8px;font-family:var(--song);font-size:13px;color:var(--ink);max-width:250px;outline:none}
 #roomSelect:focus{border-color:var(--red)}
 .search-wrap{position:relative;display:flex;align-items:center}
@@ -637,6 +641,11 @@ html[data-theme="print"] #roomBar,html[data-theme="print"] .legend{background:rg
       <button class="btn active" data-mode="overview">本房概览</button>
       <button class="btn" data-mode="all">展开本房</button>
       <button class="btn" id="adoptBtn" title="显示本房全部承祧线">承祧线</button>
+      <span class="scope-lbl">起点</span>
+      <select id="scopeRoot" class="scope-sel" title="选择从哪个人开始显示（可导出该支系高清图）"></select>
+      <span class="scope-lbl">止于</span>
+      <select id="scopeMaxGen" class="scope-sel" title="选择显示到哪一辈结束"></select>
+      <button class="btn hidden" id="scopeClear" title="恢复显示整房全部世代">重置范围</button>
       <button class="btn zoom" id="zoomOut" title="缩小">−</button>
       <button class="btn zoom" id="zoomIn" title="放大">＋</button>
       <button class="btn" id="fitBtn">适应屏幕</button>
@@ -646,7 +655,7 @@ html[data-theme="print"] #roomBar,html[data-theme="print"] .legend{background:rg
     <button class="btn" id="statsBtn" title="全族统计看板">统计</button>
     <button class="btn" id="prefsBtn" title="牌牌样式、显示开关与全局偏好">显示</button>
     <button class="btn" id="editBtn" title="查看修改留痕、导出或同步到云端">修改记录<span class="edit-badge hidden" id="editCountBadge">0</span></button>
-    <button class="btn" id="exportBtn" title="把当前房整棵树导出为 PNG 图片">导出图片</button>
+    <button class="btn" id="exportBtn" title="将当前范围（整房或选定支系与世次）导出为高清 PNG 图片">导出高清图</button>
   </div>
   <div class="toolbar-search-row">
     <div class="search-wrap">
@@ -921,7 +930,7 @@ function hasVisibleKidsInRoom(id,roomId){
   const p=P[id]; if(!p) return false;
   return (p.children||[]).some(c=>P[c]&&P[c].room===roomId&&daughterVisible(P[c]));
 }
-let state={room:null, mode:'overview', expanded:new Set(), selected:null, matches:new Set(), pathNodes:new Set(), pathEdges:new Set(), showAdoptAll:false, searchHits:new Set(), variant:'inherit', hideDead:false};
+let state={room:null, mode:'overview', expanded:new Set(), selected:null, matches:new Set(), pathNodes:new Set(), pathEdges:new Set(), showAdoptAll:false, searchHits:new Set(), variant:'inherit', hideDead:false, scopeRoot:null, scopeMaxGen:null};
 loadDataset('inherit');
 let tree={pos:{},parent:{},width:0,height:0,leaves:0,minGen:0};
 let view={k:1,tx:0,ty:0};
@@ -997,6 +1006,7 @@ function buildLanding(){
 }
 function showLanding(){
   state.room=null; state.selected=null; state.expanded=new Set(); state.matches=new Set(); state.pathNodes=new Set(); state.pathEdges=new Set();
+  state.scopeRoot=null; state.scopeMaxGen=null;
   roomSelect.value='';
   document.getElementById('roomHeader').classList.add('hidden');
   document.getElementById('homeHeader').classList.remove('hidden');
@@ -1012,9 +1022,66 @@ function showLanding(){
 function roomDefaultExpanded(r){const s=new Set(); const limit=r.minGen+3; Object.keys(P).forEach(id=>{const p=P[id]; if(p.room===r.id&&hasKidsInRoom(id,r.id)&&p.gen<limit) s.add(id);}); return s;}
 function roomAllExpanded(r){const s=new Set(); Object.keys(P).forEach(id=>{const p=P[id]; if(p.room===r.id&&hasKidsInRoom(id,r.id)) s.add(id);}); return s;}
 function refreshModeBtn(){document.querySelectorAll('.toolbar .btn[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===state.mode));}
+function countSubInRoom(rootId,rid){
+  const seen=new Set(); const st=[rootId];
+  while(st.length){
+    const u=st.pop(); if(seen.has(u)||!P[u]||P[u].room!==rid) continue;
+    seen.add(u);
+    (P[u].children||[]).forEach(c=>{ if(P[c]&&P[c].room===rid) st.push(c); });
+  }
+  return seen.size;
+}
+function refreshScopeMaxGenOptions(rid){
+  const sel=document.getElementById('scopeMaxGen'); if(!sel) return;
+  const r=ROOM_BY_ID[rid]; if(!r) return;
+  const minG=(state.scopeRoot&&P[state.scopeRoot]&&P[state.scopeRoot].room===rid)?P[state.scopeRoot].gen:r.minGen;
+  let maxG=r.maxGen;
+  if(state.scopeRoot&&P[state.scopeRoot]){
+    const st=[state.scopeRoot], seen=new Set(); maxG=minG;
+    while(st.length){
+      const u=st.pop(); if(seen.has(u)||!P[u]||P[u].room!==rid) continue; seen.add(u);
+      if(P[u].gen>maxG) maxG=P[u].gen;
+      (P[u].children||[]).forEach(c=>{ if(P[c]&&P[c].room===rid) st.push(c); });
+    }
+  }
+  if(state.scopeMaxGen!=null && (state.scopeMaxGen<minG || state.scopeMaxGen>maxG)) state.scopeMaxGen=null;
+  let opts=`<option value="">不限（至${maxG}世）</option>`;
+  for(let g=minG;g<=maxG;g++){
+    opts+=`<option value="${g}"${state.scopeMaxGen===g?' selected':''}>止于第${g}世</option>`;
+  }
+  sel.innerHTML=opts;
+  sel.classList.toggle('on', state.scopeMaxGen!=null);
+  const clr=document.getElementById('scopeClear');
+  if(clr) clr.classList.toggle('hidden', !state.scopeRoot && state.scopeMaxGen==null);
+}
+function populateScopeControls(rid){
+  const sel=document.getElementById('scopeRoot'); if(!sel) return;
+  const r=ROOM_BY_ID[rid]; if(!r) return;
+  const cands=Object.values(P).filter(p=>p.room===rid&&hasKidsInRoom(p.id,rid)).map(p=>({id:p.id,name:p.name,gen:p.gen,cnt:countSubInRoom(p.id,rid)}));
+  cands.sort((a,b)=>a.gen-b.gen||b.cnt-a.cnt||a.name.localeCompare(b.name,'zh-Hans-CN'));
+  let opts=`<option value="">全房（${r.minGen}世起）</option>`;
+  cands.forEach(c=>{
+    opts+=`<option value="${esc(c.id)}"${state.scopeRoot===c.id?' selected':''}>${c.gen}世 · ${esc(c.name)}（${c.cnt}人）</option>`;
+  });
+  sel.innerHTML=opts;
+  sel.classList.toggle('on', !!state.scopeRoot);
+  refreshScopeMaxGenOptions(rid);
+}
+function applyScopeAndFit(){
+  if(!state.room) return;
+  const r=ROOM_BY_ID[state.room]; if(!r) return;
+  state.expanded=roomAllExpanded(r);
+  state.mode='all';
+  refreshModeBtn();
+  populateScopeControls(state.room);
+  render();
+  fit();
+}
 function enterRoom(rid,opts={}){
   const r=ROOM_BY_ID[rid]; if(!r) return;
   state.room=rid; state.matches=new Set(); state.selected=null; state.pathNodes=new Set(); state.pathEdges=new Set(); roomSelect.value=rid;
+  state.scopeRoot=opts.scopeRoot||null;
+  state.scopeMaxGen=(opts.scopeMaxGen!=null)?opts.scopeMaxGen:null;
   {const sl=document.getElementById('searchList'); if(sl) sl.classList.add('hidden');}
   state.mode=opts.mode||'all';
   state.expanded=state.mode==='all'?roomAllExpanded(r):roomDefaultExpanded(r);
@@ -1039,6 +1106,7 @@ function enterRoom(rid,opts={}){
   document.getElementById('roomPath').innerHTML=pp.length?`<b>上承：</b>`+pp.map((nm,ii)=>`<span class="nowrap">${esc(nm)}${ii<pp.length-1?' → ':''}</span>`).join(''):'';
   const shortLab=(r.id==='rest')?'未分':(r.label.length>2?r.label.slice(0,2):r.label);
   document.getElementById('roomSeal').innerHTML=`${esc(shortLab)}<br>支图`;
+  populateScopeControls(rid);
   refreshModeBtn(); render();
   { const {w,h}=svgSize(); view.k = window.innerWidth<760 ? 0.88 : 0.86;
     view.tx = w/2 - (tree.width/2)*view.k;
@@ -1050,19 +1118,23 @@ function enterRoom(rid,opts={}){
 }
 function layout(){
   const room=ROOM_BY_ID[state.room]; if(!room) return;
-  let leaf=0,maxGen=room.minGen; const pos={},parent={};
+  const useRoot=(state.scopeRoot && P[state.scopeRoot] && P[state.scopeRoot].room===state.room) ? state.scopeRoot : null;
+  const baseGen=useRoot ? P[useRoot].gen : room.minGen;
+  const capGen=(state.scopeMaxGen!=null) ? state.scopeMaxGen : 999;
+  let leaf=0,maxGen=baseGen; const pos={},parent={};
   function rec(id){
-    const p=P[id]; if(!p||!daughterVisible(p)) return null;
+    const p=P[id]; if(!p||!daughterVisible(p)||p.gen>capGen) return null;
     maxGen=Math.max(maxGen,p.gen);
-    let kids=(state.expanded.has(id)?(p.children||[]):[]).filter(c=>P[c]&&P[c].room===state.room&&daughterVisible(P[c]));
+    let kids=(state.expanded.has(id)&&p.gen<capGen?(p.children||[]):[]).filter(c=>P[c]&&P[c].room===state.room&&daughterVisible(P[c])&&P[c].gen<=capGen);
     if(state.hideDead && state.room) kids=kids.filter(c=>!deadSet(state.room).has(c));
     let x;
     if(!kids.length){x=leaf*LEAF+NW/2; leaf++;}
-    else{const xs=kids.map(c=>{const cx=rec(c); parent[c]=id; return cx;}).filter(v=>v!=null); x=(xs[0]+xs[xs.length-1])/2;}
-    pos[id]={x,y:(p.gen-room.minGen)*LEVEL}; return x;
+    else{const xs=kids.map(c=>{const cx=rec(c); parent[c]=id; return cx;}).filter(v=>v!=null); x=xs.length?(xs[0]+xs[xs.length-1])/2:(leaf*LEAF+NW/2); if(!xs.length) leaf++;}
+    pos[id]={x,y:(p.gen-baseGen)*LEVEL}; return x;
   }
-  (room.roots||[]).forEach(rt=>{if(P[rt]&&P[rt].room===state.room) rec(rt);});
-  tree={pos,parent,width:Math.max(NW,(leaf-1)*LEAF+NW),height:(maxGen-room.minGen)*LEVEL+NH,leaves:Math.max(1,leaf),minGen:room.minGen};
+  const roots=useRoot ? [useRoot] : (room.roots||[]);
+  roots.forEach(rt=>{if(P[rt]&&P[rt].room===state.room) rec(rt);});
+  tree={pos,parent,width:Math.max(NW,(leaf-1)*LEAF+NW),height:(maxGen-baseGen)*LEVEL+NH,leaves:Math.max(1,leaf),minGen:baseGen};
 }
 function buildFocusSet(){
   if(!prefs.focusFav || !state.room) return null;
@@ -1167,7 +1239,7 @@ function render(){
         }
       }
     }
-    if(hasVisibleKidsInRoom(id,state.room)&&!state.expanded.has(id)) extra+=`<g class="badge-ctrl" data-toggle="${esc(id)}"><circle cx="${xy.x.toFixed(1)}" cy="${(y+NH).toFixed(1)}" r="8"/><text x="${xy.x.toFixed(1)}" y="${(y+NH+3.6).toFixed(1)}" text-anchor="middle">+</text></g>`;
+    if(hasVisibleKidsInRoom(id,state.room)&&!state.expanded.has(id)&&(state.scopeMaxGen==null||p.gen<state.scopeMaxGen)) extra+=`<g class="badge-ctrl" data-toggle="${esc(id)}"><circle cx="${xy.x.toFixed(1)}" cy="${(y+NH).toFixed(1)}" r="8"/><text x="${xy.x.toFixed(1)}" y="${(y+NH+3.6).toFixed(1)}" text-anchor="middle">+</text></g>`;
     // 跨房祖先提示：如 图文(rest) 有 7 个儿子分到三/四/五/六/七房，在牌位下方标出「→ 三/四/五/六/七房」
     {
       const otherRooms=[], seenR=new Set();
@@ -1255,7 +1327,7 @@ function showDetail(id){
   const rr=ROOM_BY_ID[p.room]; if(rr) tags.push(`<span class="pill blue">${esc(rr.label)}</span>`);
   if(p.branch_end&&p.branch_end.tag){ const t=p.branch_end.tag; const bpc=t==='兵掳'?'abduct':(t==='迁景镇'||t==='葬景镇'?'jz':(t==='外省'?'prov':((t==='外县'||t==='外迁')?'migrate':''))); tags.push(`<span class="pill ${bpc}">${esc(t)}</span>`); }
   let html=`<div class="d-head"><span class="d-gen">第${p.gen}世</span><h2 class="d-name">${esc(p.name)}</h2>${aliases.length?`<span class="d-alias">别名 ${aliases.map(esc).join('、')}</span>`:''}</div><div class="d-tags">${tags.join('')}</div>`;
-  html+=`<div class="d-actions"><button class="d-act${isFav(id)?' on':''}" data-fav="${esc(id)}">${isFav(id)?'★ 已收藏':'☆ 收藏'}</button><button class="d-act" data-edit="${esc(id)}" title="修改此人资料并自动留痕">✎ 修改此人</button><button class="d-act" data-share="${esc(id)}" title="复制这个人的专属链接，发给族人点开即到">复制链接</button></div>`;
+  html+=`<div class="d-actions"><button class="d-act${isFav(id)?' on':''}" data-fav="${esc(id)}">${isFav(id)?'★ 已收藏':'☆ 收藏'}</button>${hasKidsInRoom(id,p.room)?`<button class="d-act" data-scope-from="${esc(id)}" title="只显示从${esc(p.name)}开始的这一支系">仅看此支</button>`:''}<button class="d-act" data-edit="${esc(id)}" title="修改此人资料并自动留痕">✎ 修改此人</button><button class="d-act" data-share="${esc(id)}" title="复制这个人的专属链接，发给族人点开即到">复制链接</button></div>`;
   // 承祧 / 出继 专块：一律明确写作「生父 / 嗣父」（按 person_uid 去重归组，绝不出现「生父X，嗣父X」；双祧父亲注明祖父分支）
   {
     const partners=((p.adopted_to&&p.adopted_to.length)?[]:(adoptMap[id]||[]).filter(x=>P[x]));
@@ -1410,7 +1482,8 @@ function showDetail(id){
 landing.addEventListener('click',e=>{const c=e.target.closest('.room-card,.rel-chip'); if(!c) return; enterRoom(c.getAttribute('data-room'));});
 roomSelect.addEventListener('change',()=>{const v=roomSelect.value; if(!v) showLanding(); else enterRoom(v);});
 document.getElementById('homeBtn').onclick=showLanding;
-detailBody.addEventListener('click',e=>{const fv=e.target.closest('[data-fav]'); if(fv){ toggleFav(fv.getAttribute('data-fav')); return;} const ed=e.target.closest('[data-edit]'); if(ed){ openPersonEdit(ed.getAttribute('data-edit')); return;} const sh=e.target.closest('[data-share]'); if(sh){ copyShareLink(sh.getAttribute('data-share')); return;} const j=e.target.closest('[data-jump]'); if(!j) return; const tid=j.getAttribute('data-jump'); const tp=P[tid]; if(tp && state.room && tp.room && tp.room!==state.room && ROOM_BY_ID[tp.room]){ enterRoom(tp.room,{mode:'all'}); expandAncestorsInRoom(tid); state.selected=tid; updatePath(tid); render(); showDetail(tid); detail.classList.add('open'); document.getElementById('detailBackdrop')?.classList.add('open'); centerOn(tid); } else { selectNode(tid,{open:false}); }});
+detailBody.addEventListener('click',e=>{const fv=e.target.closest('[data-fav]'); if(fv){ toggleFav(fv.getAttribute('data-fav')); return;} const sf=e.target.closest('[data-scope-from]'); if(sf){ const sid=sf.getAttribute('data-scope-from'); if(P[sid]){ if(state.room!==P[sid].room) enterRoom(P[sid].room,{scopeRoot:sid,mode:'all'}); else { state.scopeRoot=sid; state.scopeMaxGen=null; applyScopeAndFit(); } detail.classList.remove('open'); document.getElementById('detailBackdrop')?.classList.remove('open'); toast(`已切换为「${P[sid].name}」支系，可再选“止于”世次并导出高清图`); } return; }
+const ed=e.target.closest('[data-edit]'); if(ed){ openPersonEdit(ed.getAttribute('data-edit')); return;} const sh=e.target.closest('[data-share]'); if(sh){ copyShareLink(sh.getAttribute('data-share')); return;} const j=e.target.closest('[data-jump]'); if(!j) return; const tid=j.getAttribute('data-jump'); const tp=P[tid]; if(tp && state.room && tp.room && tp.room!==state.room && ROOM_BY_ID[tp.room]){ enterRoom(tp.room,{mode:'all'}); expandAncestorsInRoom(tid); state.selected=tid; updatePath(tid); render(); showDetail(tid); detail.classList.add('open'); document.getElementById('detailBackdrop')?.classList.add('open'); centerOn(tid); } else { selectNode(tid,{open:false}); }});
 document.getElementById('detailClose').onclick=()=>{detail.classList.remove('open'); document.getElementById('detailBackdrop')?.classList.remove('open'); detail.style.transform=''; state.selected=null; state.pathNodes=new Set(); state.pathEdges=new Set(); render(); syncHash();};
 document.getElementById('detailBackdrop')?.addEventListener('click',()=>{document.getElementById('detailClose').onclick();});
 // 手势提示气泡
@@ -1612,15 +1685,21 @@ function switchVariant(name){
 }
 document.getElementById('variantSwitch').addEventListener('click',e=>{const b=e.target.closest('button[data-var]'); if(b) switchVariant(b.getAttribute('data-var'));});
 
-// ---------- 导出当前房 PNG ----------
+// ---------- 导出当前范围高清 PNG ----------
 async function exportRoomImage(){
   if(!state.room || !ROOM_BY_ID[state.room]) return null;
   const rid=state.room, r=ROOM_BY_ID[rid], variant=state.variant;
+  const hasScope=!!(state.scopeRoot || state.scopeMaxGen!=null);
+  const scopeP=(state.scopeRoot&&P[state.scopeRoot])?P[state.scopeRoot]:null;
   const prev={mode:state.mode, selected:state.selected, expanded:state.expanded, matches:new Set(state.matches), pathNodes:new Set(state.pathNodes), pathEdges:new Set(state.pathEdges), showAdoptAll:state.showAdoptAll, detailOpen:detail.classList.contains('open')};
   detail.classList.remove('open');
   state.mode='all'; state.expanded=roomAllExpanded(r); state.selected=null; state.matches=new Set(); state.pathNodes=new Set(); state.pathEdges=new Set(); state.showAdoptAll=false;
   render();
   try{
+    const shownCount=Object.keys(tree.pos).length;
+    const shownGens=Object.keys(tree.pos).map(k=>P[k]?P[k].gen:0).filter(Boolean);
+    const minG=shownGens.length?Math.min(...shownGens):(r.minGen||'');
+    const maxG=shownGens.length?Math.max(...shownGens):(r.maxGen||'');
     const scene=document.getElementById('scene');
     const clone=scene.cloneNode(true); clone.removeAttribute('transform');
     clone.querySelectorAll('.node').forEach(n=>{['sel','match','onpath','adopt-sel'].forEach(c=>n.classList.remove(c)); n.style.opacity='';});
@@ -1635,24 +1714,47 @@ async function exportRoomImage(){
     const svgStr='<svg xmlns="http://www.w3.org/2000/svg" width="'+treeW+'" height="'+treeH+'" viewBox="'+vb.join(' ')+'"><style><![CDATA['+css+extraCss+']]></style><rect x="'+vb[0]+'" y="'+vb[1]+'" width="'+treeW+'" height="'+treeH+'" fill="'+bgCard+'"/>'+clone.outerHTML+'</svg>';
     const img=new Image();
     await new Promise((res,rej)=>{ img.onload=res; img.onerror=()=>rej(new Error('SVG 渲染失败')); img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgStr); });
-    const scale=Math.min(1.6, Math.max(1, 9000/treeW));
-    const headerH=76, footerH=48, padX=26;
+    const headerH=82, footerH=52, padX=28;
     const W=Math.ceil(treeW+padX*2), H=Math.ceil(headerH+treeH+footerH+padX*0.8);
-    const canvas=document.createElement('canvas'); canvas.width=Math.ceil(W*scale); canvas.height=Math.ceil(H*scale);
-    const ctx=canvas.getContext('2d'); ctx.scale(scale,scale);
-    ctx.fillStyle=bgOuter; ctx.fillRect(0,0,W,H);
-    ctx.fillStyle=isPrt?'#141414':'#221c15'; ctx.font='700 26px KaiTi,STKaiti,serif'; ctx.textBaseline='alphabetic';
-    ctx.fillText(`${r.label} · ${variant==='blood'?'血缘版':'继承版'}`, padX, 38);
-    ctx.fillStyle=isPrt?'#525252':'#716656'; ctx.font='12.5px "Microsoft YaHei","PingFang SC",sans-serif';
-    ctx.fillText(`${r.sub||''} · ${variant==='blood'?'按生父血缘单挂':'按原谱两处登记'} · 共 ${r.count} 人 · ${r.minGen||''}—${r.maxGen||''}世`, padX, 58);
-    ctx.fillStyle=bgCard; ctx.fillRect(padX, headerH, treeW, treeH);
-    ctx.strokeStyle=bdCard; ctx.lineWidth=1; ctx.strokeRect(padX+0.5, headerH+0.5, treeW-1, treeH-1);
-    ctx.drawImage(img, padX, headerH, treeW, treeH);
-    ctx.fillStyle=isPrt?'#525252':'#716656'; ctx.font='11.5px "Microsoft YaHei","PingFang SC",sans-serif';
-    ctx.fillText(variant==='blood'?'血缘版：出继、兼祧者只归生父一处；「出」＝出继出去，「嗣」＝承祧进来':'继承版：纯出继者子孙归嗣父（生父支仅列名）；共祧/多祧者生父与各嗣父支均列名并同步子孙', padX, headerH+treeH+25);
-    const filename=`${r.label}_${variant==='blood'?'血缘版':'继承版'}.png`;
-    const info=await new Promise((resolve)=>{ canvas.toBlob((blob)=>{ if(!blob){ resolve(null); return; } try{ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); }catch(err){} resolve({filename, bytes:blob.size, dateUrl:null, w:canvas.width, h:canvas.height}); },'image/png'); });
+    // 高清渲染：默认 2×—3× 视网膜打印精度，同时安全限制单边 <= 16000 px 防浏览器内存上限
+    const maxDimScale=Math.min(16000/Math.max(W,1), 16000/Math.max(H,1));
+    const desiredScale=Math.min(3, Math.max(2, 12000/Math.max(W,1)));
+    const scaleList=[Math.max(1, Math.min(desiredScale, maxDimScale)), Math.min(1.5, maxDimScale), 1];
+    const scopeTitle=scopeP?` · ${scopeP.name}起`:'';
+    const genSuffix=(state.scopeMaxGen!=null)?`至${state.scopeMaxGen}世`:'';
+    const titleStr=`${r.label}${scopeTitle}${genSuffix?(' · '+genSuffix):''} · ${variant==='blood'?'血缘版':'继承版'}`;
+    const subStr=`${r.sub||''} · ${variant==='blood'?'按生父血缘单挂':'按谱例承祧'} · 本图共 ${shownCount} 人 · 第 ${minG}—${maxG} 世`;
+    const fileParts=[r.label];
+    if(scopeP) fileParts.push(scopeP.name+'起');
+    if(state.scopeMaxGen!=null) fileParts.push('至'+state.scopeMaxGen+'世');
+    fileParts.push(variant==='blood'?'血缘版':'继承版', hasScope?'高清':'高清全图');
+    const filename=fileParts.join('_')+'.png';
+    let info=null;
+    for(const sc of scaleList){
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.ceil(W*sc); canvas.height=Math.ceil(H*sc);
+      const ctx=canvas.getContext('2d'); if(!ctx) continue;
+      ctx.scale(sc,sc);
+      ctx.fillStyle=bgOuter; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle=isPrt?'#141414':'#221c15'; ctx.font='700 26px KaiTi,STKaiti,serif'; ctx.textBaseline='alphabetic';
+      ctx.fillText(titleStr, padX, 40);
+      ctx.fillStyle=isPrt?'#525252':'#716656'; ctx.font='12.5px "Microsoft YaHei","PingFang SC",sans-serif';
+      ctx.fillText(subStr, padX, 62);
+      ctx.fillStyle=bgCard; ctx.fillRect(padX, headerH, treeW, treeH);
+      ctx.strokeStyle=bdCard; ctx.lineWidth=1; ctx.strokeRect(padX+0.5, headerH+0.5, treeW-1, treeH-1);
+      ctx.drawImage(img, padX, headerH, treeW, treeH);
+      ctx.fillStyle=isPrt?'#525252':'#716656'; ctx.font='11.5px "Microsoft YaHei","PingFang SC",sans-serif';
+      ctx.fillText('连线：实线＝亲生 · 金色虚线/嗣＝过继嗣入 · 棕灰虚线/出＝出继他支 · 紫色点划线/祧＝共祧/多祧（子孙同步）', padX, headerH+treeH+28);
+      const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
+      if(blob){
+        try{ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); }catch(err){}
+        info={filename, bytes:blob.size, dateUrl:null, w:canvas.width, h:canvas.height, scale:sc};
+        break;
+      }
+    }
+    if(!info) throw new Error('画布过大，请缩小世次或选定起点后再导出');
     window.__exportInfo=info;
+    toast(`已导出高清图片：${info.w} × ${info.h} px（${(info.bytes/1024/1024).toFixed(1)} MB）`);
     return info;
   } finally {
     state.mode=prev.mode; state.expanded=prev.expanded; state.selected=prev.selected; state.matches=prev.matches; state.pathNodes=prev.pathNodes; state.pathEdges=prev.pathEdges; state.showAdoptAll=prev.showAdoptAll;
@@ -1662,6 +1764,9 @@ async function exportRoomImage(){
   }
 }
 document.getElementById('exportBtn').onclick=()=>{ exportRoomImage().catch(err=>{ console.error(err); alert('导出失败：'+(err&&err.message||err)); }); };
+document.getElementById('scopeRoot').onchange=(e)=>{ state.scopeRoot=e.target.value||null; state.scopeMaxGen=null; applyScopeAndFit(); };
+document.getElementById('scopeMaxGen').onchange=(e)=>{ state.scopeMaxGen=e.target.value?parseInt(e.target.value,10):null; applyScopeAndFit(); };
+document.getElementById('scopeClear').onclick=()=>{ state.scopeRoot=null; state.scopeMaxGen=null; applyScopeAndFit(); toast('已恢复整房全部世代'); };
 
 // ================= 新增：定位分享 / 收藏 / 查关系 / 统计看板 / 绝支过滤 =================
 var LS_FAV='huangzupu_favs_v1', LS_RECENT='huangzupu_recent_v1', LS_LAST='huangzupu_last_v1';
